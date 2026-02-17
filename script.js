@@ -1,7 +1,3 @@
-
-// ==================== PHASE 1: CORE STRUCTURE & NAVIGATION ====================
-console.log('Full-Stack Prototype - Phase 1');
-
 let currentUser = null;
 
 window.db = {
@@ -306,36 +302,71 @@ function handleRouting() {
 function renderPageContent(hash) {
     switch(hash) {
         case '/verify-email':
-            const email = localStorage.getItem('unverified_email');
-            const emailDisplay = document.getElementById('verification-email');
-            if (emailDisplay) {
-                emailDisplay.textContent = email || 'No email found';
-            }
+            renderVerifyEmailPage();
             break;
         case '/profile':
-            if (currentUser) {
-                const profileDisplay = document.getElementById('profile-page');
-                if (profileDisplay) {
-                    profileDisplay.innerHTML = `
-                        <h1>Profile</h1>
-                        <div class="card">
-                            <div class="card-body">
-                                <h5 class="card-title">${currentUser.firstName} ${currentUser.lastName}</h5>
-                                <p class="card-text">
-                                    <strong>Email:</strong> ${currentUser.email}<br>
-                                    <strong>Role:</strong> ${currentUser.role}<br>
-                                    <strong>Verified:</strong> ${currentUser.verified ? '✅' : '❌'}
-                                </p>
-                                <button class="btn btn-primary" onclick="alert('Edit profile feature coming soon!')">
-                                    Edit Profile
-                                </button>
-                            </div>
-                        </div>
-                    `;
-                }
-            }
+            renderProfile();
             break;
     }
+}
+
+function renderVerifyEmailPage() {
+    const email = localStorage.getItem('unverified_email');
+    const emailDisplay = document.getElementById('verification-email');
+    if (emailDisplay) {
+        emailDisplay.textContent = email || 'No email found';
+    }
+}
+
+function renderProfile() {
+    if (!currentUser) return;
+    
+    const profilePage = document.getElementById('profile-page');
+    if (!profilePage) return;
+    
+    profilePage.innerHTML = `
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h4 class="mb-0">User Profile</h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-sm-4 fw-bold">Full Name:</div>
+                            <div class="col-sm-8">${currentUser.firstName} ${currentUser.lastName}</div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 fw-bold">Email:</div>
+                            <div class="col-sm-8">${currentUser.email}</div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 fw-bold">Role:</div>
+                            <div class="col-sm-8">
+                                <span class="badge ${currentUser.role === 'admin' ? 'bg-danger' : 'bg-info'}">
+                                    ${currentUser.role.toUpperCase()}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 fw-bold">Verified:</div>
+                            <div class="col-sm-8">
+                                ${currentUser.verified ? 
+                                    '<span class="text-success">✅ Verified</span>' : 
+                                    '<span class="text-warning">⏳ Pending</span>'
+                                }
+                            </div>
+                        </div>
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+                            <button class="btn btn-primary" onclick="editProfile()">
+                                <i class="bi bi-pencil"></i> Edit Profile
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
 }
 
 function hideAllPages() {
@@ -366,6 +397,10 @@ function isAuthenticated() {
 
 function isAdmin() {
     return document.body.classList.contains('is-admin');
+}
+
+function editProfile() {
+    alert('Edit Profile feature coming soon!');
 }
 
 window.testAdmin = function() {
