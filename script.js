@@ -11,6 +11,7 @@ window.db = {
     requests: []
 };
 
+const STORAGE_KEY = 'ipt_demo_v1';
 const routes = {
     '/': 'home-page',
     '/login': 'login-page',
@@ -27,7 +28,7 @@ const protectedRoutes = ['/profile', '/my-requests', '/employees', '/accounts', 
 const adminRoutes = ['/employees', '/accounts', '/departments'];
 
 document.addEventListener('DOMContentLoaded', function() {
-    initDatabase();
+    loadFromStorage();
     
     if (!window.location.hash || window.location.hash === '#') {
         window.location.hash = '#/';
@@ -39,20 +40,20 @@ document.addEventListener('DOMContentLoaded', function() {
     setupForms();
 });
 
-function initDatabase() {
-    const stored = localStorage.getItem('ipt_demo_v1');
+function loadFromStorage() {
+    const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
         try {
             window.db = JSON.parse(stored);
         } catch (e) {
-            seedDatabase();
+            seedData();
         }
     } else {
-        seedDatabase();
+        seedData();
     }
 }
 
-function seedDatabase() {
+function seedData() {
     window.db = {
         accounts: [
             {
@@ -76,7 +77,7 @@ function seedDatabase() {
 }
 
 function saveToStorage() {
-    localStorage.setItem('ipt_demo_v1', JSON.stringify(window.db));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(window.db));
 }
 
 function checkExistingSession() {
