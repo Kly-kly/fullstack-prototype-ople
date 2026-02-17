@@ -1,14 +1,12 @@
-/* Phase 1: Core Structure & Navigation */
-
 .page {
     display: none;
 }
 
 .page.active {
     display: block;
+    animation: fadeIn 0.3s ease;
 }
 
-/* Role-based visibility */
 body.not-authenticated .role-logged-in {
     display: none;
 }
@@ -25,7 +23,6 @@ body.is-admin .role-admin {
     display: block;
 }
 
-/* Additional styles */
 .navbar-brand {
     font-weight: 500;
 }
@@ -44,4 +41,40 @@ body.is-admin .role-admin {
     background-color: #f8f9fa;
     border-radius: 0.3rem;
     padding: 2rem;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+#not-found-page {
+    text-align: center;
+    padding: 3rem 1rem;
+}
+
+#not-found-page h1 {
+    font-size: 3rem;
+    color: #dc3545;
+    margin-bottom: 1rem;
+}
+
+@media (max-width: 768px) {
+    .jumbotron {
+        padding: 1.5rem;
+    }
+    
+    .display-4 {
+        font-size: 2rem;
+    }
+    
+    #not-found-page h1 {
+        font-size: 2rem;
+    }
 }
