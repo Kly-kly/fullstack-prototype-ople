@@ -307,6 +307,15 @@ function renderPageContent(hash) {
         case '/profile':
             renderProfile();
             break;
+        case '/accounts':
+            renderAccountsList();
+            break;
+        case '/departments':
+            renderDepartmentsList();
+            break;
+        case '/employees':
+            renderEmployeesList();
+            break;
     }
 }
 
@@ -367,6 +376,431 @@ function renderProfile() {
             </div>
         </div>
     `;
+}
+
+// ==================== PHASE 6: ADMIN FEATURES ====================
+
+// A. ACCOUNTS MANAGEMENT
+function renderAccountsList() {
+    const accountsPage = document.getElementById('accounts-page');
+    if (!accountsPage) return;
+    
+    let html = `
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Accounts Management</h2>
+            <button class="btn btn-success" onclick="showAddAccountModal()">
+                <i class="bi bi-plus-circle"></i> + Add Account
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Verified</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+    `;
+    
+    window.db.accounts.forEach(account => {
+        html += `
+            <tr>
+                <td>${account.firstName} ${account.lastName}</td>
+                <td>${account.email}</td>
+                <td>
+                    <span class="badge ${account.role === 'admin' ? 'bg-danger' : 'bg-info'}">
+                        ${account.role}
+                    </span>
+                </td>
+                <td>${account.verified ? '✅' : '❌'}</td>
+                <td>
+                    <button class="btn btn-sm btn-primary" onclick="editAccount(${account.id})">Edit</button>
+                    <button class="btn btn-sm btn-warning" onclick="resetPassword(${account.id})">Reset PW</button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteAccount(${account.id})">Delete</button>
+                </td>
+            </tr>
+        `;
+    });
+    
+    html += `
+                </tbody>
+            </table>
+        </div>
+    `;
+    
+    accountsPage.innerHTML = html;
+}
+
+function showAddAccountModal() {
+    const modalHtml = `
+        <div class="modal fade" id="accountModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title">Add New Account</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="account-form">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="acc-firstname" class="form-label">First Name</label>
+                                    <input type="text" class="form-control" id="acc-firstname" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="acc-lastname" class="form-label">Last Name</label>
+                                    <input type="text" class="form-control" id="acc-lastname" required>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="acc-email" class="form-label">Email</label>
+                                <input type="email" class="form-control" id="acc-email" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="acc-password" class="form-label">Password</label>
+                                <input type="password" class="form-control" id="acc-password" minlength="6" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="acc-role" class="form-label">Role</label>
+                                <select class="form-control" id="acc-role">
+                                    <option value="user">User</option>
+                                    <option value="admin">Admin</option>
+                                </select>
+                            </div>
+                            <div class="mb-3 form-check">
+                                <input type="checkbox" class="form-check-input" id="acc-verified">
+                                <label class="form-check-label" for="acc-verified">Verified</label>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-primary" onclick="saveNewAccount()">Save Account</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    // Remove existing modal if any
+    const existingModal = document.getElementById('accountModal');
+    if (existingModal) existingModal.remove();
+    
+    // Add modal to body
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('accountModal'));
+    modal.show();
+}
+
+function saveNewAccount() {
+    const firstName = document.getElementById('acc-firstname').value;
+    const lastName = document.getElementById('acc-lastname').value;
+    const email = document.getElementById('acc-email').value;
+    const password = document.getElementById('acc-password').value;
+    const role = document.getElementById('acc-role').value;
+    const verified = document.getElementById('acc-verified').checked;
+    
+    if (password.length < 6) {
+        showError('Password must be at least 6 characters');
+        return;
+    }
+    
+    const existingUser = window.db.accounts.find(acc => acc.email === email);
+    if (existingUser) {
+        showError('Email already exists');
+        return;
+    }
+    
+    const newAccount = {
+        id: window.db.accounts.length + 1,
+        firstName,
+        lastName,
+        email,
+        password,
+        verified,
+        role
+    };
+    
+    window.db.accounts.push(newAccount);
+    saveToStorage();
+    
+    // Close modal
+    bootstrap.Modal.getInstance(document.getElementById('accountModal')).hide();
+    
+    showSuccess('Account created successfully!');
+    renderAccountsList();
+}
+
+function editAccount(id) {
+    const account = window.db.accounts.find(acc => acc.id === id);
+    if (!account) return;
+    
+    alert(`Edit account: ${account.firstName} ${account.lastName}\nEdit feature coming soon!`);
+}
+
+function resetPassword(id) {
+    const account = window.db.accounts.find(acc => acc.id === id);
+    if (!account) return;
+    
+    const newPassword = prompt(`Enter new password for ${account.email} (min 6 characters):`);
+    
+    if (newPassword) {
+        if (newPassword.length < 6) {
+            showError('Password must be at least 6 characters');
+            return;
+        }
+        
+        account.password = newPassword;
+        saveToStorage();
+        showSuccess(`Password reset for ${account.email}`);
+    }
+}
+
+function deleteAccount(id) {
+    const account = window.db.accounts.find(acc => acc.id === id);
+    if (!account) return;
+    
+    // Prevent self-deletion
+    if (currentUser && currentUser.id === id) {
+        showError('You cannot delete your own account!');
+        return;
+    }
+    
+    if (confirm(`Are you sure you want to delete ${account.firstName} ${account.lastName}?`)) {
+        window.db.accounts = window.db.accounts.filter(acc => acc.id !== id);
+        saveToStorage();
+        showSuccess('Account deleted successfully!');
+        renderAccountsList();
+    }
+}
+
+// B. DEPARTMENTS MANAGEMENT
+function renderDepartmentsList() {
+    const departmentsPage = document.getElementById('departments-page');
+    if (!departmentsPage) return;
+    
+    let html = `
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Departments Management</h2>
+            <button class="btn btn-success" onclick="alert('Add Department feature coming soon!')">
+                <i class="bi bi-plus-circle"></i> + Add Department
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Name</th>
+                        <th>Description</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+    `;
+    
+    window.db.departments.forEach(dept => {
+        html += `
+            <tr>
+                <td>${dept.name}</td>
+                <td>${dept.description}</td>
+                <td>
+                    <button class="btn btn-sm btn-primary" onclick="alert('Edit department coming soon!')">Edit</button>
+                    <button class="btn btn-sm btn-danger" onclick="alert('Delete department coming soon!')">Delete</button>
+                </td>
+            </tr>
+        `;
+    });
+    
+    html += `
+                </tbody>
+            </table>
+        </div>
+    `;
+    
+    departmentsPage.innerHTML = html;
+}
+
+// C. EMPLOYEES MANAGEMENT
+function renderEmployeesList() {
+    const employeesPage = document.getElementById('employees-page');
+    if (!employeesPage) return;
+    
+    let html = `
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Employees Management</h2>
+            <button class="btn btn-success" onclick="showAddEmployeeModal()">
+                <i class="bi bi-plus-circle"></i> + Add Employee
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Employee ID</th>
+                        <th>User</th>
+                        <th>Position</th>
+                        <th>Department</th>
+                        <th>Hire Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+    `;
+    
+    window.db.employees.forEach(emp => {
+        const user = window.db.accounts.find(acc => acc.id === emp.userId);
+        const dept = window.db.departments.find(d => d.id === emp.deptId);
+        
+        html += `
+            <tr>
+                <td>${emp.employeeId}</td>
+                <td>${user ? user.email : 'Unknown'}</td>
+                <td>${emp.position}</td>
+                <td>${dept ? dept.name : 'Unknown'}</td>
+                <td>${emp.hireDate}</td>
+                <td>
+                    <button class="btn btn-sm btn-primary" onclick="alert('Edit employee coming soon!')">Edit</button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteEmployee(${emp.id})">Delete</button>
+                </td>
+            </tr>
+        `;
+    });
+    
+    if (window.db.employees.length === 0) {
+        html += `
+            <tr>
+                <td colspan="6" class="text-center text-muted">No employees found</td>
+            </tr>
+        `;
+    }
+    
+    html += `
+                </tbody>
+            </table>
+        </div>
+    `;
+    
+    employeesPage.innerHTML = html;
+}
+
+function showAddEmployeeModal() {
+    // Generate department options
+    const deptOptions = window.db.departments.map(d => 
+        `<option value="${d.id}">${d.name}</option>`
+    ).join('');
+    
+    const modalHtml = `
+        <div class="modal fade" id="employeeModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title">Add New Employee</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="employee-form">
+                            <div class="mb-3">
+                                <label for="emp-id" class="form-label">Employee ID</label>
+                                <input type="text" class="form-control" id="emp-id" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="emp-email" class="form-label">User Email</label>
+                                <select class="form-control" id="emp-email" required>
+                                    <option value="">Select User</option>
+                                    ${window.db.accounts.map(acc => 
+                                        `<option value="${acc.id}">${acc.email}</option>`
+                                    ).join('')}
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="emp-position" class="form-label">Position</label>
+                                <input type="text" class="form-control" id="emp-position" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="emp-dept" class="form-label">Department</label>
+                                <select class="form-control" id="emp-dept" required>
+                                    <option value="">Select Department</option>
+                                    ${deptOptions}
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="emp-hire-date" class="form-label">Hire Date</label>
+                                <input type="date" class="form-control" id="emp-hire-date" required>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-success" onclick="saveNewEmployee()">Save Employee</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    // Remove existing modal if any
+    const existingModal = document.getElementById('employeeModal');
+    if (existingModal) existingModal.remove();
+    
+    // Add modal to body
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('employeeModal'));
+    modal.show();
+}
+
+function saveNewEmployee() {
+    const employeeId = document.getElementById('emp-id').value;
+    const userId = parseInt(document.getElementById('emp-email').value);
+    const position = document.getElementById('emp-position').value;
+    const deptId = parseInt(document.getElementById('emp-dept').value);
+    const hireDate = document.getElementById('emp-hire-date').value;
+    
+    if (!employeeId || !userId || !position || !deptId || !hireDate) {
+        showError('All fields are required');
+        return;
+    }
+    
+    // Check if employee ID already exists
+    const existingEmp = window.db.employees.find(emp => emp.employeeId === employeeId);
+    if (existingEmp) {
+        showError('Employee ID already exists');
+        return;
+    }
+    
+    const newEmployee = {
+        id: window.db.employees.length + 1,
+        employeeId,
+        userId,
+        deptId,
+        position,
+        hireDate
+    };
+    
+    window.db.employees.push(newEmployee);
+    saveToStorage();
+    
+    // Close modal
+    bootstrap.Modal.getInstance(document.getElementById('employeeModal')).hide();
+    
+    showSuccess('Employee added successfully!');
+    renderEmployeesList();
+}
+
+function deleteEmployee(id) {
+    if (confirm('Are you sure you want to delete this employee?')) {
+        window.db.employees = window.db.employees.filter(emp => emp.id !== id);
+        saveToStorage();
+        showSuccess('Employee deleted successfully!');
+        renderEmployeesList();
+    }
 }
 
 function hideAllPages() {
