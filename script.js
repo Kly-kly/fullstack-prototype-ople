@@ -1,4 +1,5 @@
 let currentUser = null;
+let requestItems = [];
 
 window.db = {
     accounts: [],
@@ -316,6 +317,9 @@ function renderPageContent(hash) {
         case '/employees':
             renderEmployeesList();
             break;
+        case '/my-requests':
+            renderMyRequests();
+            break;
     }
 }
 
@@ -368,7 +372,7 @@ function renderProfile() {
                         </div>
                         <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
                             <button class="btn btn-primary" onclick="editProfile()">
-                                <i class="bi bi-pencil"></i> Edit Profile
+                                Edit Profile
                             </button>
                         </div>
                     </div>
@@ -378,9 +382,6 @@ function renderProfile() {
     `;
 }
 
-// ==================== PHASE 6: ADMIN FEATURES ====================
-
-// A. ACCOUNTS MANAGEMENT
 function renderAccountsList() {
     const accountsPage = document.getElementById('accounts-page');
     if (!accountsPage) return;
@@ -389,7 +390,7 @@ function renderAccountsList() {
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h2>Accounts Management</h2>
             <button class="btn btn-success" onclick="showAddAccountModal()">
-                <i class="bi bi-plus-circle"></i> + Add Account
+                + Add Account
             </button>
         </div>
         <div class="table-responsive">
@@ -434,7 +435,6 @@ function renderAccountsList() {
     
     accountsPage.innerHTML = html;
 }
-
 function showAddAccountModal() {
     const modalHtml = `
         <div class="modal fade" id="accountModal" tabindex="-1">
@@ -486,14 +486,11 @@ function showAddAccountModal() {
         </div>
     `;
     
-    // Remove existing modal if any
     const existingModal = document.getElementById('accountModal');
     if (existingModal) existingModal.remove();
     
-    // Add modal to body
     document.body.insertAdjacentHTML('beforeend', modalHtml);
     
-    // Show modal
     const modal = new bootstrap.Modal(document.getElementById('accountModal'));
     modal.show();
 }
@@ -530,7 +527,6 @@ function saveNewAccount() {
     window.db.accounts.push(newAccount);
     saveToStorage();
     
-    // Close modal
     bootstrap.Modal.getInstance(document.getElementById('accountModal')).hide();
     
     showSuccess('Account created successfully!');
@@ -566,7 +562,6 @@ function deleteAccount(id) {
     const account = window.db.accounts.find(acc => acc.id === id);
     if (!account) return;
     
-    // Prevent self-deletion
     if (currentUser && currentUser.id === id) {
         showError('You cannot delete your own account!');
         return;
@@ -580,7 +575,6 @@ function deleteAccount(id) {
     }
 }
 
-// B. DEPARTMENTS MANAGEMENT
 function renderDepartmentsList() {
     const departmentsPage = document.getElementById('departments-page');
     if (!departmentsPage) return;
@@ -588,8 +582,8 @@ function renderDepartmentsList() {
     let html = `
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h2>Departments Management</h2>
-            <button class="btn btn-success" onclick="alert('Add Department feature coming soon!')">
-                <i class="bi bi-plus-circle"></i> + Add Department
+            <button class="btn btn-success" onclick="showAddDepartmentModal()">
+                + Add Department
             </button>
         </div>
         <div class="table-responsive">
@@ -610,8 +604,10 @@ function renderDepartmentsList() {
                 <td>${dept.name}</td>
                 <td>${dept.description}</td>
                 <td>
-                    <button class="btn btn-sm btn-primary" onclick="alert('Edit department coming soon!')">Edit</button>
-                    <button class="btn btn-sm btn-danger" onclick="alert('Delete department coming soon!')">Delete</button>
+                    <div class="actions">
+                        <button class="btn btn-sm btn-primary" onclick="editDepartment(${dept.id})">Edit</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteDepartment(${dept.id})">Delete</button>
+                    </div>
                 </td>
             </tr>
         `;
@@ -626,7 +622,98 @@ function renderDepartmentsList() {
     departmentsPage.innerHTML = html;
 }
 
-// C. EMPLOYEES MANAGEMENT
+function showAddDepartmentModal() {
+    const modalHtml = `
+        <div class="modal fade" id="departmentModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title">Add New Department</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="department-form">
+                            <div class="mb-3">
+                                <label for="dept-name" class="form-label">Department Name</label>
+                                <input type="text" class="form-control" id="dept-name" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="dept-description" class="form-label">Description</label>
+                                <textarea class="form-control" id="dept-description" rows="3" required></textarea>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-success" onclick="saveNewDepartment()">Save Department</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    const existingModal = document.getElementById('departmentModal');
+    if (existingModal) existingModal.remove();
+    
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    const modal = new bootstrap.Modal(document.getElementById('departmentModal'));
+    modal.show();
+}
+
+function saveNewDepartment() {
+    const name = document.getElementById('dept-name').value;
+    const description = document.getElementById('dept-description').value;
+    
+    if (!name || !description) {
+        showError('All fields are required');
+        return;
+    }
+    
+    const newDepartment = {
+        id: window.db.departments.length + 1,
+        name,
+        description
+    };
+    
+    window.db.departments.push(newDepartment);
+    saveToStorage();
+    
+    bootstrap.Modal.getInstance(document.getElementById('departmentModal')).hide();
+    
+    showSuccess('Department added successfully!');
+    renderDepartmentsList();
+}
+
+function editDepartment(id) {
+    const department = window.db.departments.find(dept => dept.id === id);
+    if (!department) return;
+    
+    const newName = prompt('Enter new department name:', department.name);
+    if (newName && newName.trim()) {
+        const newDescription = prompt('Enter new description:', department.description);
+        if (newDescription && newDescription.trim()) {
+            department.name = newName.trim();
+            department.description = newDescription.trim();
+            saveToStorage();
+            showSuccess('Department updated successfully!');
+            renderDepartmentsList();
+        }
+    }
+}
+
+function deleteDepartment(id) {
+    const department = window.db.departments.find(dept => dept.id === id);
+    if (!department) return;
+    
+    if (confirm(`Are you sure you want to delete ${department.name} department?`)) {
+        window.db.departments = window.db.departments.filter(dept => dept.id !== id);
+        saveToStorage();
+        showSuccess('Department deleted successfully!');
+        renderDepartmentsList();
+    }
+}
+
 function renderEmployeesList() {
     const employeesPage = document.getElementById('employees-page');
     if (!employeesPage) return;
@@ -635,7 +722,7 @@ function renderEmployeesList() {
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h2>Employees Management</h2>
             <button class="btn btn-success" onclick="showAddEmployeeModal()">
-                <i class="bi bi-plus-circle"></i> + Add Employee
+                + Add Employee
             </button>
         </div>
         <div class="table-responsive">
@@ -690,7 +777,6 @@ function renderEmployeesList() {
 }
 
 function showAddEmployeeModal() {
-    // Generate department options
     const deptOptions = window.db.departments.map(d => 
         `<option value="${d.id}">${d.name}</option>`
     ).join('');
@@ -744,14 +830,11 @@ function showAddEmployeeModal() {
         </div>
     `;
     
-    // Remove existing modal if any
     const existingModal = document.getElementById('employeeModal');
     if (existingModal) existingModal.remove();
     
-    // Add modal to body
     document.body.insertAdjacentHTML('beforeend', modalHtml);
     
-    // Show modal
     const modal = new bootstrap.Modal(document.getElementById('employeeModal'));
     modal.show();
 }
@@ -768,7 +851,6 @@ function saveNewEmployee() {
         return;
     }
     
-    // Check if employee ID already exists
     const existingEmp = window.db.employees.find(emp => emp.employeeId === employeeId);
     if (existingEmp) {
         showError('Employee ID already exists');
@@ -787,7 +869,6 @@ function saveNewEmployee() {
     window.db.employees.push(newEmployee);
     saveToStorage();
     
-    // Close modal
     bootstrap.Modal.getInstance(document.getElementById('employeeModal')).hide();
     
     showSuccess('Employee added successfully!');
@@ -801,6 +882,274 @@ function deleteEmployee(id) {
         showSuccess('Employee deleted successfully!');
         renderEmployeesList();
     }
+}
+
+function renderMyRequests() {
+    const requestsPage = document.getElementById('my-requests-page');
+    if (!requestsPage || !currentUser) return;
+    
+    const userRequests = window.db.requests.filter(req => req.employeeEmail === currentUser.email);
+    
+    let html = `
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>My Requests</h2>
+            <button class="btn btn-success" onclick="showNewRequestModal()">
+                + New Request
+            </button>
+        </div>
+    `;
+    
+    if (userRequests.length === 0) {
+        html += `
+            <div class="alert alert-info text-center">
+                <p class="mb-0">You haven't made any requests yet.</p>
+                <button class="btn btn-primary mt-3" onclick="showNewRequestModal()">
+                    Create Your First Request
+                </button>
+            </div>
+        `;
+    } else {
+        html += `
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Items</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+        
+        userRequests.sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(request => {
+            const statusClass = {
+                'Pending': 'warning',
+                'Approved': 'success',
+                'Rejected': 'danger'
+            }[request.status] || 'secondary';
+            
+            const itemsList = request.items.map(item => 
+                `<li class="list-unstyled">${item.name} (x${item.qty})</li>`
+            ).join('');
+            
+            html += `
+                <tr>
+                    <td>${formatDate(request.date)}</td>
+                    <td><span class="badge bg-info">${request.type}</span></td>
+                    <td>
+                        <ul class="mb-0">
+                            ${itemsList}
+                        </ul>
+                    </td>
+                    <td>
+                        <span class="badge bg-${statusClass}">${request.status}</span>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-info" onclick="viewRequest(${request.id})">View</button>
+                        ${request.status === 'Pending' ? 
+                            `<button class="btn btn-sm btn-danger" onclick="cancelRequest(${request.id})">Cancel</button>` : 
+                            ''}
+                    </td>
+                </tr>
+            `;
+        });
+        
+        html += `
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+    
+    requestsPage.innerHTML = html;
+}
+
+function showNewRequestModal() {
+    requestItems = [{ name: '', qty: 1 }];
+    
+    const modalHtml = `
+        <div class="modal fade" id="requestModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title">Create New Request</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="request-form">
+                            <div class="mb-3">
+                                <label for="request-type" class="form-label">Request Type</label>
+                                <select class="form-control" id="request-type" required>
+                                    <option value="">Select Type</option>
+                                    <option value="Equipment">Equipment</option>
+                                    <option value="Leave">Leave</option>
+                                    <option value="Resources">Resources</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Items</label>
+                                <div id="items-container"></div>
+                                <button type="button" class="btn btn-sm btn-primary mt-2" onclick="addRequestItem()">
+                                    Add Item
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-success" onclick="submitNewRequest()">Submit Request</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    const existingModal = document.getElementById('requestModal');
+    if (existingModal) existingModal.remove();
+    
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    const modal = new bootstrap.Modal(document.getElementById('requestModal'));
+    modal.show();
+    
+    renderRequestItems();
+}
+
+function renderRequestItems() {
+    const container = document.getElementById('items-container');
+    if (!container) return;
+    
+    let html = '';
+    
+    requestItems.forEach((item, index) => {
+        html += `
+            <div class="row mb-2" id="item-row-${index}">
+                <div class="col-md-5">
+                    <input type="text" class="form-control" id="item-name-${index}" 
+                           placeholder="Item name" value="${item.name}" required>
+                </div>
+                <div class="col-md-3">
+                    <input type="number" class="form-control" id="item-qty-${index}" 
+                           placeholder="Quantity" min="1" value="${item.qty}" required>
+                </div>
+                <div class="col-md-2">
+                    <button type="button" class="btn btn-danger btn-sm" onclick="removeRequestItem(${index})" 
+                            ${requestItems.length === 1 ? 'disabled' : ''}>
+                        ×
+                    </button>
+                </div>
+            </div>
+        `;
+    });
+    
+    container.innerHTML = html;
+}
+
+function addRequestItem() {
+    requestItems.push({ name: '', qty: 1 });
+    renderRequestItems();
+}
+
+function removeRequestItem(index) {
+    if (requestItems.length > 1) {
+        requestItems.splice(index, 1);
+        renderRequestItems();
+    }
+}
+
+function submitNewRequest() {
+    const type = document.getElementById('request-type').value;
+    
+    if (!type) {
+        showError('Please select a request type');
+        return;
+    }
+    
+    const items = [];
+    let hasValidItems = false;
+    
+    for (let i = 0; i < requestItems.length; i++) {
+        const nameInput = document.getElementById(`item-name-${i}`);
+        const qtyInput = document.getElementById(`item-qty-${i}`);
+        
+        if (nameInput && qtyInput) {
+            const name = nameInput.value.trim();
+            const qty = parseInt(qtyInput.value);
+            
+            if (name && qty > 0) {
+                items.push({ name, qty });
+                hasValidItems = true;
+            }
+        }
+    }
+    
+    if (!hasValidItems) {
+        showError('Please add at least one valid item');
+        return;
+    }
+    
+    const newRequest = {
+        id: window.db.requests.length + 1,
+        type,
+        items,
+        status: 'Pending',
+        date: new Date().toISOString(),
+        employeeEmail: currentUser.email
+    };
+    
+    window.db.requests.push(newRequest);
+    saveToStorage();
+    
+    bootstrap.Modal.getInstance(document.getElementById('requestModal')).hide();
+    
+    showSuccess('Request submitted successfully!');
+    renderMyRequests();
+}
+
+function viewRequest(id) {
+    const request = window.db.requests.find(req => req.id === id);
+    if (!request) return;
+    
+    const itemsList = request.items.map(item => 
+        `• ${item.name} (Quantity: ${item.qty})`
+    ).join('\n');
+    
+    alert(`
+Request Details:
+----------------
+Type: ${request.type}
+Date: ${formatDate(request.date)}
+Status: ${request.status}
+Items:
+${itemsList}
+    `);
+}
+
+function cancelRequest(id) {
+    if (confirm('Are you sure you want to cancel this request?')) {
+        const request = window.db.requests.find(req => req.id === id);
+        if (request && request.status === 'Pending') {
+            request.status = 'Cancelled';
+            saveToStorage();
+            showSuccess('Request cancelled');
+            renderMyRequests();
+        }
+    }
+}
+
+function formatDate(dateString) {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
 }
 
 function hideAllPages() {
