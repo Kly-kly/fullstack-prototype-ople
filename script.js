@@ -24,18 +24,18 @@ const routes = {
 const protectedRoutes = ['/profile', '/my-requests', '/employees', '/accounts', '/departments'];
 const adminRoutes = ['/employees', '/accounts', '/departments'];
 
-document.addEventListener('DOMContentLoaded', function() {
-    loadFromStorage();
-    
-    if (!window.location.hash || window.location.hash === '#') {
-        window.location.hash = '#/';
-    }
-    
-    checkExistingSession();
-    handleRouting();
-    window.addEventListener('hashchange', handleRouting);
-    setupForms();
-});
+// =====================================================
+// BACKEND HELPER FUNCTIONS
+// =====================================================
+
+function getAuthHeader() {
+    const token = sessionStorage.getItem('authToken');
+    return token ? { 'Authorization': `Bearer ${token}` } : {};
+}
+
+// =====================================================
+// STORAGE FUNCTIONS
+// =====================================================
 
 function loadFromStorage() {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -57,8 +57,8 @@ function seedData() {
                 id: 1,
                 firstName: 'Admin',
                 lastName: 'User',
-                email: 'admin@example.com',
-                password: 'Password123!',
+                email: 'admin',
+                password: 'admin123',
                 verified: true,
                 role: 'admin'
             }
@@ -77,41 +77,65 @@ function saveToStorage() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(window.db));
 }
 
-function checkExistingSession() {
-    const token = localStorage.getItem('auth_token');
-    if (token) {
-        const user = window.db.accounts.find(acc => acc.email === token);
-        if (user) {
-            setAuthState(true, user);
-        } else {
-            localStorage.removeItem('auth_token');
+// =====================================================
+// AUTH FUNCTIONS (UPDATED FOR BACKEND)
+// =====================================================
+
+function setAuthState(isAuth, user = null) {
+    if (isAuth && user) {
+        currentUser = user;
+        let bodyClass = 'authenticated';
+        
+        if (user.role === 'admin') {
+            bodyClass += ' is-admin';
         }
+        
+        document.body.className = bodyClass;
+        updateUsernameDisplay(`${user.firstName} ${user.lastName}`);
+        showToast(`Welcome, ${user.firstName}!`, 'success');
+    } else {
+        currentUser = null;
+        document.body.className = 'not-authenticated';
+        updateUsernameDisplay('Username');
     }
 }
 
-function setupForms() {
-    const registerForm = document.getElementById('register-form');
-    if (registerForm) {
-        registerForm.addEventListener('submit', handleRegister);
-    }
-    
-    const loginForm = document.getElementById('login-form');
-    if (loginForm) {
-        loginForm.addEventListener('submit', handleLogin);
-    }
-    
-    const verifyBtn = document.getElementById('verify-email-btn');
-    if (verifyBtn) {
-        verifyBtn.addEventListener('click', handleVerification);
-    }
-    
-    const logoutBtn = document.getElementById('logoutBtn');
-    if (logoutBtn) {
-        logoutBtn.addEventListener('click', handleLogout);
+function updateUsernameDisplay(username) {
+    const userDropdown = document.getElementById('userDropdown');
+    if (userDropdown) {
+        userDropdown.textContent = username;
     }
 }
 
-function handleRegister(e) {
+async function checkAuthOnLoad() {
+    const token = sessionStorage.getItem('authToken');
+    if (!token) return;
+    
+    try {
+        const response = await fetch('http://localhost:3000/api/profile', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            const fullUser = window.db.accounts.find(acc => acc.email === data.user.username);
+            if (fullUser) {
+                setAuthState(true, fullUser);
+            }
+        } else {
+            sessionStorage.removeItem('authToken');
+            sessionStorage.removeItem('user');
+        }
+    } catch (error) {
+        console.error('Auth check error:', error);
+    }
+}
+
+// =====================================================
+// REGISTER / LOGIN / LOGOUT (UPDATED FOR BACKEND)
+// =====================================================
+
+async function handleRegister(e) {
     e.preventDefault();
     
     const firstName = document.getElementById('reg-firstname').value;
@@ -130,105 +154,86 @@ function handleRegister(e) {
         return;
     }
     
-    const existingUser = window.db.accounts.find(acc => acc.email === email);
-    if (existingUser) {
-        showError('Email already registered');
-        return;
-    }
-    
-    const newAccount = {
-        id: window.db.accounts.length + 1,
-        firstName,
-        lastName,
-        email,
-        password,
-        verified: false,
-        role: 'user'
-    };
-    
-    window.db.accounts.push(newAccount);
-    saveToStorage();
-    localStorage.setItem('unverified_email', email);
-    showSuccess('Registration successful! Please verify your email.');
-    navigateTo('/verify-email');
-}
-
-function handleVerification() {
-    const email = localStorage.getItem('unverified_email');
-    
-    if (!email) {
-        showError('No unverified email found');
-        navigateTo('/register');
-        return;
-    }
-    
-    const account = window.db.accounts.find(acc => acc.email === email);
-    
-    if (account) {
-        account.verified = true;
-        saveToStorage();
-        localStorage.removeItem('unverified_email');
-        showSuccess('Email verified successfully! You can now login.');
-        navigateTo('/login');
-    } else {
-        showError('Account not found');
+    try {
+        const response = await fetch('http://localhost:3000/api/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: email, password, role: 'user' })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            // Also save to local db for frontend data
+            window.db.accounts.push({
+                id: window.db.accounts.length + 1,
+                firstName,
+                lastName,
+                email: email,
+                password: password,
+                verified: true,
+                role: 'user'
+            });
+            saveToStorage();
+            
+            showSuccess('Registration successful! You can now login.');
+            navigateTo('/login');
+        } else {
+            showError(data.error || 'Registration failed');
+        }
+    } catch (err) {
+        showError('Network error: Cannot connect to backend');
     }
 }
 
-function handleLogin(e) {
+async function handleLogin(e) {
     e.preventDefault();
     
     const email = document.getElementById('login-email').value;
     const password = document.getElementById('login-password').value;
     
-    const account = window.db.accounts.find(acc => 
-        acc.email === email && 
-        acc.password === password && 
-        acc.verified === true
-    );
-    
-    if (account) {
-        localStorage.setItem('auth_token', account.email);
-        setAuthState(true, account);
-        showSuccess('Login successful!');
-        navigateTo('/profile');
-    } else {
-        showError('Invalid email/password or email not verified');
+    try {
+        const response = await fetch('http://localhost:3000/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: email, password })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            sessionStorage.setItem('authToken', data.token);
+            sessionStorage.setItem('user', JSON.stringify(data.user));
+            
+            const user = window.db.accounts.find(a => a.email === data.user.username);
+            
+            if (user) {
+                setAuthState(true, user);
+                navigateTo('/profile');
+                showSuccess('Login successful!');
+            } else {
+                showError('User data not found');
+            }
+        } else {
+            showError(data.error || 'Invalid credentials');
+        }
+    } catch (err) {
+        showError('Network error: Cannot connect to backend');
     }
 }
 
 function handleLogout(e) {
-    e.preventDefault();
-    localStorage.removeItem('auth_token');
+    if (e) e.preventDefault();
+    sessionStorage.removeItem('authToken');
+    sessionStorage.removeItem('user');
     setAuthState(false);
     showSuccess('Logged out successfully');
     navigateTo('/');
 }
 
-function setAuthState(isAuth, user = null) {
-    if (isAuth && user) {
-        currentUser = user;
-        let bodyClass = 'authenticated';
-        
-        if (user.role === 'admin') {
-            bodyClass += ' is-admin';
-        }
-        
-        document.body.className = bodyClass;
-        updateUsernameDisplay(`${user.firstName} ${user.lastName}`);
-    } else {
-        currentUser = null;
-        document.body.className = 'not-authenticated';
-        updateUsernameDisplay('Username');
-    }
-}
-
-function updateUsernameDisplay(username) {
-    const userDropdown = document.getElementById('userDropdown');
-    if (userDropdown) {
-        userDropdown.textContent = username;
-    }
-}
+// =====================================================
+// TOAST NOTIFICATIONS
+// =====================================================
 
 function showError(message) {
     showToast(message, 'danger');
@@ -269,6 +274,10 @@ function showToast(message, type) {
     });
 }
 
+// =====================================================
+// ROUTING FUNCTIONS
+// =====================================================
+
 function navigateTo(hash) {
     window.location.hash = hash;
 }
@@ -286,18 +295,51 @@ function handleRouting() {
         return;
     }
     
-    if (protectedRoutes.includes(hash) && !isAuthenticated()) {
+    const isAuthenticated = sessionStorage.getItem('authToken') !== null;
+    
+    if (protectedRoutes.includes(hash) && !isAuthenticated) {
         navigateTo('/login');
         return;
     }
     
     if (adminRoutes.includes(hash) && !isAdmin()) {
-        navigateTo('/');
-        return;
-    }
+    showToast('Access denied: Admin only', 'danger');
+    navigateTo('/');
+    return;
+}
     
     showPage(pageId);
     renderPageContent(hash);
+}
+
+function isAuthenticated() {
+    return sessionStorage.getItem('authToken') !== null;
+}
+
+function isAdmin() {
+    return currentUser && currentUser.role === 'admin';
+}
+
+function hideAllPages() {
+    document.querySelectorAll('.page').forEach(page => {
+        page.classList.remove('active');
+    });
+}
+
+function showPage(pageId) {
+    const page = document.getElementById(pageId);
+    if (page) {
+        page.classList.add('active');
+    } else {
+        showNotFoundPage();
+    }
+}
+
+function showNotFoundPage() {
+    const notFoundPage = document.getElementById('not-found-page');
+    if (notFoundPage) {
+        notFoundPage.classList.add('active');
+    }
 }
 
 function renderPageContent(hash) {
@@ -322,6 +364,10 @@ function renderPageContent(hash) {
             break;
     }
 }
+
+// =====================================================
+// PAGE RENDER FUNCTIONS
+// =====================================================
 
 function renderVerifyEmailPage() {
     const email = localStorage.getItem('unverified_email');
@@ -435,6 +481,7 @@ function renderAccountsList() {
     
     accountsPage.innerHTML = html;
 }
+
 function showAddAccountModal() {
     const modalHtml = `
         <div class="modal fade" id="accountModal" tabindex="-1">
@@ -1152,40 +1199,76 @@ function formatDate(dateString) {
     });
 }
 
-function hideAllPages() {
-    document.querySelectorAll('.page').forEach(page => {
-        page.classList.remove('active');
-    });
-}
-
-function showPage(pageId) {
-    const page = document.getElementById(pageId);
-    if (page) {
-        page.classList.add('active');
-    } else {
-        showNotFoundPage();
-    }
-}
-
-function showNotFoundPage() {
-    const notFoundPage = document.getElementById('not-found-page');
-    if (notFoundPage) {
-        notFoundPage.classList.add('active');
-    }
-}
-
-function isAuthenticated() {
-    return document.body.classList.contains('authenticated');
-}
-
-function isAdmin() {
-    return document.body.classList.contains('is-admin');
-}
-
 function editProfile() {
     alert('Edit Profile feature coming soon!');
 }
 
+function handleVerification() {
+    const email = localStorage.getItem('unverified_email');
+    
+    if (!email) {
+        showError('No unverified email found');
+        navigateTo('/register');
+        return;
+    }
+    
+    const account = window.db.accounts.find(acc => acc.email === email);
+    
+    if (account) {
+        account.verified = true;
+        saveToStorage();
+        localStorage.removeItem('unverified_email');
+        showSuccess('Email verified successfully! You can now login.');
+        navigateTo('/login');
+    } else {
+        showError('Account not found');
+    }
+}
+
+// =====================================================
+// EVENT LISTENERS AND INIT
+// =====================================================
+
+function setupForms() {
+    const registerForm = document.getElementById('register-form');
+    if (registerForm) {
+        registerForm.removeEventListener('submit', handleRegister);
+        registerForm.addEventListener('submit', handleRegister);
+    }
+    
+    const loginForm = document.getElementById('login-form');
+    if (loginForm) {
+        loginForm.removeEventListener('submit', handleLogin);
+        loginForm.addEventListener('submit', handleLogin);
+    }
+    
+    const verifyBtn = document.getElementById('verify-email-btn');
+    if (verifyBtn) {
+        verifyBtn.removeEventListener('click', handleVerification);
+        verifyBtn.addEventListener('click', handleVerification);
+    }
+    
+    const logoutBtn = document.getElementById('logoutBtn');
+    if (logoutBtn) {
+        logoutBtn.removeEventListener('click', handleLogout);
+        logoutBtn.addEventListener('click', handleLogout);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadFromStorage();
+    
+    if (!window.location.hash || window.location.hash === '#') {
+        window.location.hash = '#/';
+    }
+    
+    checkAuthOnLoad();
+    handleRouting();
+    window.addEventListener('hashchange', handleRouting);
+    setupForms();
+});
+
+// Test functions for debugging
 window.testAdmin = function() {
     const admin = window.db.accounts.find(acc => acc.role === 'admin');
     if (admin) {
